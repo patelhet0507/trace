@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "TRACE (dev)",
+  "version": "0.1.0",
+  "description": "Record once. Replay anywhere. Import shared workflows with explicit review.",
+  "minimum_chrome_version": "118",
+  "action": {
+    "default_title": "TRACE",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": ["storage", "activeTab", "scripting"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "externally_connectable": {
+    "matches": ["https://trace.app/*", "http://localhost:5173/*"]
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  }
+}
