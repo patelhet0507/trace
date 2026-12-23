@@ -65,10 +65,11 @@ No microservices. One API process, one web app, one extension.
 Three layers, each independently testable:
 
 1. **Content recorder** (`src/content/recorder.ts`): listens in the capture
-   phase for trusted clicks, double-clicks, inputs, changes, submits and scroll.
-   Clicks are delayed ~350 ms so a double-click replaces them; pending inputs
-   are debounced and flushed in interaction order; on stop/pagehide everything
-   is flushed. It never prevents defaults or changes page behaviour.
+   phase for trusted clicks, double-clicks, inputs, changes, submits, approved
+   Enter/Escape/Tab keys and scroll. Clicks are delayed ~350 ms so a
+   double-click replaces them; pending inputs are debounced and flushed in
+   interaction order; on stop/pagehide everything is flushed. It never prevents
+   defaults or changes page behaviour.
 2. **Fingerprinting** (`src/content/fingerprint.ts`,
    `src/content/sensitive.ts`): accessible name (aria-labelledby, aria-label,
    labels, alt/title/text), explicit or implicit role, stable attributes (never
@@ -128,10 +129,12 @@ alembic/      initial migration
   threshold, so it is reported but never clicked.
 - **Executor** (`src/replay/executor.ts`): resolves with DOM waiting, checks
   visibility and enabled state again, highlights the target, and performs
-  click/double-click/input/select/checkbox/radio/scroll/submit/wait/SPA-route
-  actions. Sensitive or unapproved inputs pause for manual entry and are never
-  filled. Approved values are applied through native setters so framework
-  listeners see ordinary input/change events.
+  click/double-click/input/select/checkbox/radio/scroll/submit/key/wait/
+  SPA-route actions. Sensitive or unapproved inputs pause for manual entry and
+  are never filled. Approved values are applied through native setters so
+  framework listeners see ordinary input/change events; contenteditable targets
+  use the browser editing pipeline (`execCommand("insertText")` with a safe
+  fallback).
 - **Controller** (`src/replay/service.ts`): a persisted state machine in
   `chrome.storage.session`. Supports start, pause, resume, next step,
   step-by-step mode, skip, retry, restart, stop and speed (0.5×–4×). Automatic

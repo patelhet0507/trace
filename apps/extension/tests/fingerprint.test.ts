@@ -92,6 +92,17 @@ describe("element fingerprints", () => {
     expect(JSON.stringify(linkFingerprint)).not.toContain("super-secret");
   });
 
+  it("never includes contenteditable drafts in text or parent context", () => {
+    document.body.innerHTML = `
+      <main><div id="editor" contenteditable="true" aria-label="Message">secret draft</div></main>
+    `;
+    const editor = document.getElementById("editor")!;
+    const fingerprint = buildElementFingerprint(editor);
+    const serialized = JSON.stringify(fingerprint);
+    expect(serialized).not.toContain("secret draft");
+    expect(fingerprint.parent?.text ?? "").not.toContain("secret draft");
+  });
+
   it("records open shadow DOM paths", () => {
     document.body.innerHTML = `<div id="host"></div>`;
     const host = document.getElementById("host")!;

@@ -269,6 +269,7 @@ export class RecordingToolbar {
   addPendingValue(request: PendingValueRequest): void {
     this.pending.set(request.actionId, request);
     this.valuesToggle.hidden = false;
+    if (this.pending.size === 1) this.valuesPanel.hidden = false;
     this.renderValues();
   }
 

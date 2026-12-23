@@ -6,7 +6,7 @@
 
 - Content-script recorder (`apps/extension/src/content/`) capturing trusted
   clicks, double-clicks, scrolling, form submissions, text inputs, selects,
-  checkboxes and radios.
+  checkboxes, radios and approved Enter/Escape/Tab keys on editable targets.
 - Element fingerprints with accessible names, ARIA/implicit roles, stable
   attributes, DOM path, open-shadow-root path, parent and neighbour context.
 - Semantic locator candidates validated for uniqueness at capture time
@@ -33,9 +33,10 @@
   enabled checks. Ambiguous, hidden, disabled and low-confidence targets are
   refused; coordinate-only matches can never auto-click.
 - Content executor with DOM waiting, target highlighting, click/double-click,
-  approved input/select, checkbox/radio, element scroll, form submit, wait
-  conditions and same-document SPA routes. Sensitive or unapproved inputs pause
-  for manual entry.
+  approved input/select, checkbox/radio, element scroll, form submit, key
+  presses, wait conditions and same-document SPA routes. Rich contenteditable
+  composers are filled through the browser editing pipeline. Sensitive or
+  unapproved inputs pause for manual entry.
 - Persisted background controller with start/pause/resume/next-step/skip/retry/
   restart/stop/speed, step-by-step mode, bounded automatic retries, step
   timeouts, navigation waits, content-script reinjection, epoch-based stale
@@ -123,7 +124,7 @@
 | --- | --- | --- |
 | Backend (pytest; PostgreSQL) | `TRACE_TEST_DATABASE_URL=… TRACE_POSTGRES_TEST_DATABASE_URL=… pytest` | 51 passed |
 | Backend (pytest; SQLite default) | `pytest` | 50 passed, 1 skipped |
-| Extension (Vitest, includes 17 real-Chrome tests) | `npm run test -w @trace/extension` | 170 passed |
+| Extension (Vitest, includes 18 real-Chrome tests) | `npm run test -w @trace/extension` | 176 passed |
 | Web (Vitest + Testing Library) | `npm run test -w @trace/web` | 25 passed |
 | Shared packages (Vitest) | `npm run test -w @trace/workflow-schema -w @trace/shared-types -w @trace/validation` | 21 passed |
 | Dashboard full-stack E2E (real Chrome + API) | `node apps/web/scripts/dashboard-e2e.mjs` | Passed |
@@ -133,9 +134,9 @@
 | Web build | `npm run build -w @trace/web` | Passed |
 | Alembic migration | `alembic upgrade head` / `downgrade base` on SQLite | Passed |
 
-Total: **267 automated tests** (51 Python, 216 TypeScript), all passing. The
-extension suite includes 17 real-browser tests that drive installed Chrome with
-Playwright-core and assert on actual DOM interactions (7 recording, 9 replay,
+Total: **273 automated tests** (51 Python, 222 TypeScript), all passing. The
+extension suite includes 18 real-browser tests that drive installed Chrome with
+Playwright-core and assert on actual DOM interactions (7 recording, 10 replay,
 1 popup layout).
 The PostgreSQL-only migration test is skipped when no PostgreSQL test database
 is configured. The dashboard E2E is a separate full-stack smoke test that

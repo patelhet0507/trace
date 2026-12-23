@@ -59,6 +59,10 @@ const FIXTURE_HTML = `<!doctype html>
 
       <label for="pw">Password</label><input id="pw" type="password" />
       <p id="result"></p>
+
+      <div id="chat-input" contenteditable="true" aria-label="Message"></div>
+      <button id="chat-send" type="button">Send</button>
+      <output id="chat-log"></output>
     </main>
     <script>
       const counter = document.getElementById("counter");
@@ -87,6 +91,20 @@ const FIXTURE_HTML = `<!doctype html>
           document.getElementById("responsive-output").textContent = label;
         });
       }
+      const chatInput = document.getElementById("chat-input");
+      const chatLog = document.getElementById("chat-log");
+      const sendChat = () => {
+        if (!chatInput.textContent.trim()) return;
+        chatLog.textContent = chatInput.textContent;
+        chatInput.textContent = "";
+      };
+      document.getElementById("chat-send").addEventListener("click", sendChat);
+      chatInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          sendChat();
+        }
+      });
     </script>
   </body>
 </html>`;
@@ -253,6 +271,50 @@ browserDescribe("replay engine in real Chrome", () => {
       expect(result.status).toBe("succeeded");
       expect(result.viewport).toEqual({ width: 640, height: 480 });
       expect(await page.textContent("#responsive-output")).toBe("mobile");
+    } finally {
+      await page.close();
+    }
+  }, 60_000);
+
+  it("records and replays a chat message including Enter", async () => {
+    const page = await openPage();
+    try {
+      await page.click("#chat-input");
+      await page.keyboard.type("hi there");
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(500);
+
+      const captured = await page.evaluate(() =>
+        (window as any).__traceReplayHarness.recordedActions(),
+      );
+      const input = captured.find((action: any) => action.type === "input");
+      const key = captured.find(
+        (action: any) => action.type === "key" && action.key === "Enter",
+      );
+      expect(input).toBeDefined();
+      expect(key).toBeDefined();
+      expect(JSON.stringify(captured)).not.toContain("hi there");
+      expect(await page.textContent("#chat-log")).toBe("hi there");
+
+      // Approving the value happens in the toolbar in the real product; the
+      // browser fixture applies that approved copy directly.
+      const approvedInput = {
+        ...input,
+        sensitive: false,
+        valueIncluded: true,
+        userApproved: true,
+        redacted: false,
+        value: "hi there",
+      };
+      await page.evaluate(() => {
+        document.getElementById("chat-log")!.textContent = "";
+        document.getElementById("chat-input")!.textContent = "";
+      });
+      for (const action of [approvedInput, key]) {
+        const result = await execute(page, action);
+        expect(result.status).toBe("succeeded");
+      }
+      expect(await page.textContent("#chat-log")).toBe("hi there");
     } finally {
       await page.close();
     }

@@ -239,6 +239,44 @@ describe("ActionRecorder", () => {
     });
   });
 
+  it("records Enter on an editable composer after the typed text", () => {
+    const { actions } = setup(
+      `<textarea id="chat" aria-label="Message"></textarea>`,
+    );
+    const chat = document.getElementById("chat")!;
+    type(chat, "hi");
+    chat.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    vi.advanceTimersByTime(100);
+    expect(actions.map((action) => action.type)).toEqual(["input", "key"]);
+    expect(actions[1]).toMatchObject({ type: "key", key: "Enter" });
+    expect(workflowActionSchema.safeParse(actions[1]).success).toBe(true);
+  });
+
+  it("does not record Enter in a sensitive field", () => {
+    const { actions } = setup(
+      `<label for="pw">Password</label><input id="pw" type="password" />`,
+    );
+    const password = document.getElementById("pw")!;
+    type(password, "hunter2");
+    password.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    vi.advanceTimersByTime(100);
+    expect(actions.some((action) => action.type === "key")).toBe(false);
+    expect(JSON.stringify(actions)).not.toContain("hunter2");
+  });
+
   it("stops capturing while paused", () => {
     const { recorder, actions } = setup(`<button id="b">Run</button>`);
     const button = document.getElementById("b")!;

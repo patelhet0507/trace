@@ -3,6 +3,7 @@ import type {
   ElementFingerprint,
   ElementLocator,
 } from "@trace/workflow-schema";
+import { isContentEditableElement } from "../lib/dom";
 
 const MAX_ATTRIBUTES = 12;
 const STABLE_ATTRIBUTES = [
@@ -69,14 +70,27 @@ export function testIdOf(element: Element): string | undefined {
 
 const FORM_CONTROL_TAGS = new Set(["INPUT", "SELECT", "TEXTAREA", "OPTION"]);
 
+const NON_TEXT_SELECTOR =
+  "input, textarea, select, option, [contenteditable], script, style, noscript, template";
+
+/**
+ * Visible text that is safe to store: excludes form controls, editable
+ * regions (chat drafts, code editors) and non-rendered content.
+ */
 function safeVisibleText(element: Element): string {
   if (FORM_CONTROL_TAGS.has(element.tagName)) return "";
-  const html = element as HTMLElement;
-  const raw =
-    typeof html.innerText === "string" && html.innerText.length > 0
-      ? html.innerText
-      : (element.textContent ?? "");
-  return clip(collapse(raw), 1000);
+  if (isContentEditableElement(element)) return "";
+  const document = element.ownerDocument;
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const chunks: string[] = [];
+  while (walker.nextNode()) {
+  const text = walker.currentNode;
+    const parent = text.parentElement;
+    if (!parent) continue;
+    if (parent.closest(NON_TEXT_SELECTOR)) continue;
+    if (text.nodeValue) chunks.push(text.nodeValue);
+  }
+  return clip(collapse(chunks.join(" ")), 1000);
 }
 
 function sanitizedHref(element: Element, value: string): string | undefined {

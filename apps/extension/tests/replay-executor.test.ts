@@ -171,6 +171,35 @@ describe("executeReplayStep", () => {
     expect(result.errorCode).toBe("unsupported_action");
   });
 
+  it("fills a contenteditable composer through the editing path", async () => {
+    document.body.innerHTML = `<div id="editor" contenteditable="true"></div>`;
+    const editor = document.getElementById("editor")!;
+    const action = actionFor(editor, {
+      type: "input",
+      inputType: "contenteditable",
+      sensitive: false,
+      valueIncluded: true,
+      userApproved: true,
+      value: "hello chat",
+      redacted: false,
+    });
+    const result = await executeReplayStep(action, options());
+    expect(result.status).toBe("succeeded");
+    expect(editor.textContent).toBe("hello chat");
+  });
+
+  it("dispatches an approved Enter key", async () => {
+    document.body.innerHTML = `<textarea id="chat"></textarea>`;
+    const chat = document.getElementById("chat") as HTMLTextAreaElement;
+    const onKeyDown = vi.fn();
+    chat.addEventListener("keydown", onKeyDown);
+    const action = actionFor(chat, { type: "key", key: "Enter" });
+    const result = await executeReplayStep(action, options());
+    expect(result).toMatchObject({ status: "succeeded" });
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+    expect((onKeyDown.mock.calls[0]?.[0] as KeyboardEvent).key).toBe("Enter");
+  });
+
   it("scrolls the window", async () => {
     const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
     document.body.innerHTML = `<div style="height:2000px"></div>`;

@@ -6,6 +6,7 @@ import {
   getAccessibleName,
 } from "./fingerprint";
 import { isHiddenElement, isSensitiveElement } from "./sensitive";
+import { isContentEditableElement } from "../lib/dom";
 import { sanitizeRecordedUrl } from "../lib/url";
 
 export interface PendingValueRequest {
@@ -127,6 +128,7 @@ export class ActionRecorder {
   private readonly onInput = (event: Event) => this.handleInput(event);
   private readonly onChange = (event: Event) => this.handleChange(event);
   private readonly onSubmit = (event: Event) => this.handleSubmit(event);
+  private readonly onKeyDown = (event: Event) => this.handleKeyDown(event as KeyboardEvent);
   private readonly onScroll = (event: Event) => this.handleScroll(event);
   private readonly onPageHide = () => this.flushAll();
   private readonly onVisibilityChange = () => {
@@ -144,6 +146,7 @@ export class ActionRecorder {
     this.listen(document, "input", this.onInput, true);
     this.listen(document, "change", this.onChange, true);
     this.listen(document, "submit", this.onSubmit, true);
+    this.listen(document, "keydown", this.onKeyDown, true);
     this.listen(window, "scroll", this.onScroll, { capture: true, passive: true });
   }
 
@@ -380,7 +383,7 @@ export class ActionRecorder {
       const type = (element as HTMLInputElement).type.toLowerCase();
       if (type === "checkbox" || type === "radio") return;
       if (type === "hidden" || type === "file") return;
-    } else if (tag !== "TEXTAREA" && !(element as HTMLElement).isContentEditable) {
+    } else if (tag !== "TEXTAREA" && !isContentEditableElement(element)) {
       return;
     }
 
@@ -433,6 +436,50 @@ export class ActionRecorder {
     if (this.pendingInputs.has(element)) this.flushInput(element);
   }
 
+  /**
+   * Records approved keyboard actions on editable targets (chat composers,
+   * textareas, contenteditable). Typing itself is captured by input events;
+   * Enter is how many composers send a message.
+   */
+  private handleKeyDown(event: KeyboardEvent): void {
+    if (!this.canRecord(event)) return;
+    if (event.repeat || event.isComposing) return;
+    if (event.key !== "Enter" && event.key !== "Escape" && event.key !== "Tab") return;
+    const element = this.targetElement(event);
+    if (!element || this.isIgnoredTarget(element)) return;
+    if (isSensitiveElement(element)) return;
+
+    const editable =
+      element.tagName === "INPUT" ||
+      element.tagName === "TEXTAREA" ||
+      isContentEditableElement(element);
+    if (!editable) return;
+
+    // Enter in a normal form control is captured as a form submit instead.
+    if (
+      event.key === "Enter" &&
+      element.tagName === "INPUT" &&
+      element.closest("form")
+    ) {
+      return;
+    }
+
+    this.flushPendingClicks();
+    this.flushPendingInputs();
+
+    const shared = this.sharedFields();
+    if (!shared) return;
+    const action: WorkflowAction = {
+      ...shared,
+      type: "key",
+      key: event.key as "Enter" | "Escape" | "Tab",
+      element: buildElementFingerprint(element),
+      locators: buildLocatorCandidates(element),
+      modifiers: this.modifiers(event),
+    };
+    this.emit(action);
+  }
+
   private readEditableValue(element: Element): string {
     if (element.tagName === "INPUT" || element.tagName === "TEXTAREA") {
       return (element as HTMLInputElement | HTMLTextAreaElement).value.slice(0, 5000);
@@ -474,7 +521,7 @@ export class ActionRecorder {
   private inputTypeOf(element: Element): string {
     if (element.tagName === "INPUT") return (element as HTMLInputElement).type.slice(0, 40);
     if (element.tagName === "TEXTAREA") return "textarea";
-    if ((element as HTMLElement).isContentEditable) return "contenteditable";
+    if (isContentEditableElement(element)) return "contenteditable";
     return element.tagName.toLowerCase();
   }
 

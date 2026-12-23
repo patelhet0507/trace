@@ -671,7 +671,8 @@ export class ReplayService {
     if (
       action.type === "click" ||
       action.type === "dblclick" ||
-      action.type === "submit"
+      action.type === "submit" ||
+      action.type === "key"
     ) {
       const navigation = await this.settleNavigation(state, before?.url, action);
       if (navigation.error) {

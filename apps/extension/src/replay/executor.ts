@@ -1,4 +1,5 @@
 import type { WorkflowAction } from "@trace/workflow-schema";
+import { isContentEditableElement } from "../lib/dom";
 import {
   isElementEnabled,
   isElementVisible,
@@ -107,6 +108,51 @@ function highlight(element: Element): void {
 function dispatchInputEvents(element: Element): void {
   element.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   element.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+}
+
+/**
+ * Rich editors (ProseMirror, Lexical, Draft.js) ignore a plain textContent
+ * assignment. execCommand("insertText") goes through the browser editing
+ * pipeline so beforeinput/input reach the editor. The textContent fallback is
+ * only for environments without execCommand (e.g. jsdom tests).
+ */
+function insertIntoContentEditable(element: HTMLElement, value: string): void {
+  element.focus();
+  const document = element.ownerDocument;
+  const selection = document.getSelection();
+  if (selection) {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  let inserted = false;
+  try {
+    inserted = document.execCommand("insertText", false, value);
+  } catch {
+    inserted = false;
+  }
+  if (!inserted) {
+    element.textContent = value;
+    element.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  }
+}
+
+function pressKey(element: Element, key: "Enter" | "Escape" | "Tab"): void {
+  const target = element as HTMLElement;
+  target.focus();
+  const init: KeyboardEventInit = {
+    key,
+    code: key,
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+  };
+  target.dispatchEvent(new KeyboardEvent("keydown", init));
+  if (key === "Enter") {
+    target.dispatchEvent(new KeyboardEvent("keypress", init));
+  }
+  target.dispatchEvent(new KeyboardEvent("keyup", init));
 }
 
 function setNativeValue(
@@ -295,9 +341,8 @@ async function executeReplayStepInternal(
         if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
           setNativeValue(element, action.value ?? "");
           dispatchInputEvents(element);
-        } else if ((element as HTMLElement).isContentEditable) {
-          element.textContent = action.value ?? "";
-          dispatchInputEvents(element);
+        } else if (isContentEditableElement(element)) {
+          insertIntoContentEditable(element as HTMLElement, action.value ?? "");
         }
         return { status: "succeeded", message: "Filled the approved value.", ...meta };
       }
@@ -355,10 +400,11 @@ async function executeReplayStepInternal(
         return { status: "succeeded", message: "Submitted the form.", ...meta };
       }
       case "key":
+        pressKey(element, action.key);
         return {
-          status: "failed",
-          errorCode: "unsupported_action",
-          message: "Key actions are not executed here.",
+          status: "succeeded",
+          message: `Pressed ${action.key}.`,
+          ...meta,
         };
     }
   } catch {
