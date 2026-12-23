@@ -36,6 +36,16 @@ function navigationAction(sequence: number, toUrl: string): WorkflowAction {
   } as WorkflowAction;
 }
 
+function spaRouteAction(sequence: number, toUrl: string): WorkflowAction {
+  return {
+    ...clickAction(sequence),
+    id: `act_spa_${String(sequence).padStart(4, "0")}`,
+    type: "spa_route",
+    toUrl,
+    locators: [],
+  } as WorkflowAction;
+}
+
 async function until(predicate: () => boolean): Promise<void> {
   for (let attempt = 0; attempt < 200; attempt += 1) {
     if (predicate()) return;
@@ -368,6 +378,65 @@ describe("ReplayService", () => {
 
     expect(env.updateTab).not.toHaveBeenCalled();
     expect((await env.service.getStatus()).replay?.status).toBe("completed");
+  });
+
+  it("replays SPA route steps as reliable document navigation", async () => {
+    const target = "https://example.com/dashboard";
+    const env = setup({ actions: [spaRouteAction(1, target)] });
+    await env.ready;
+    env.getTab
+      .mockResolvedValueOnce({ url: "https://example.com/start", status: "complete" })
+      .mockResolvedValueOnce({ url: "https://example.com/start", status: "complete" })
+      .mockResolvedValueOnce({ url: "https://example.com/start", status: "complete" })
+      .mockResolvedValue({ url: target, status: "complete" });
+    await env.service.start(WORKFLOW_ID, 1);
+    await env.service.whenIdle();
+
+    expect(env.updateTab).toHaveBeenCalledWith(1, target);
+    expect(env.waitForNavigation).toHaveBeenCalledWith(1, target, 200);
+    expect((await env.service.getStatus()).replay?.status).toBe("completed");
+  });
+
+  it("recovers when navigation redirects within the same origin", async () => {
+    const target = "https://example.com/recorded";
+    const redirected = "https://example.com/redirected";
+    const env = setup({ actions: [navigationAction(1, target)] });
+    await env.ready;
+    env.waitForNavigation.mockRejectedValueOnce(new Error("navigation_timeout"));
+    env.getTab
+      .mockResolvedValueOnce({ url: "https://example.com/start", status: "complete" })
+      .mockResolvedValueOnce({ url: "https://example.com/start", status: "complete" })
+      .mockResolvedValueOnce({ url: "https://example.com/start", status: "complete" })
+      .mockResolvedValue({ url: redirected, status: "complete" });
+    await env.service.start(WORKFLOW_ID, 1);
+    await env.service.whenIdle();
+
+    const state = (await env.service.getStatus()).replay;
+    expect(state?.status).toBe("completed");
+    expect(state?.results[0]?.message).toContain("redirect");
+    expect(env.injectContentScript).toHaveBeenCalledTimes(2);
+  });
+
+  it("includes the failing page URL in the report", async () => {
+    const env = setup({ actions: [clickAction(1)] });
+    await env.ready;
+    env.sendToTab.mockResolvedValue({
+      status: "failed",
+      errorCode: "ambiguous",
+      message: "Multiple elements matched.",
+    });
+    env.getTab.mockResolvedValue({
+      url: "https://example.com/checkout?step=2",
+      status: "complete",
+    });
+    await env.service.start(WORKFLOW_ID, 1);
+    await env.service.whenIdle();
+
+    const state = (await env.service.getStatus()).replay;
+    expect(state?.lastError).toMatchObject({
+      errorCode: "ambiguous",
+      pageUrl: "https://example.com/checkout?step=2",
+    });
   });
 
   it("detects a click-triggered navigation and waits for load", async () => {

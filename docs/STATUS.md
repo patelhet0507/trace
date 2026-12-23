@@ -40,7 +40,9 @@
 - Persisted background controller with start/pause/resume/next-step/skip/retry/
   restart/stop/speed, step-by-step mode, bounded automatic retries, step
   timeouts, navigation waits, content-script reinjection, epoch-based stale
-  result rejection and structured failure reports.
+  result rejection and structured failure reports. SPA route steps are replayed
+  as reliable document navigation, same-origin redirects recover instead of
+  timing out, and reports include the failing page URL.
 - Popup replay panel with progress, candidate reports and all controls.
 - Real-Chrome replay tests drive recorded actions against live pages,
   including ambiguity refusal, context disambiguation, visibility/disabled
@@ -124,7 +126,7 @@
 | --- | --- | --- |
 | Backend (pytest; PostgreSQL) | `TRACE_TEST_DATABASE_URL=… TRACE_POSTGRES_TEST_DATABASE_URL=… pytest` | 51 passed |
 | Backend (pytest; SQLite default) | `pytest` | 50 passed, 1 skipped |
-| Extension (Vitest, includes 18 real-Chrome tests) | `npm run test -w @trace/extension` | 176 passed |
+| Extension (Vitest, includes 18 real-Chrome tests) | `npm run test -w @trace/extension` | 179 passed |
 | Web (Vitest + Testing Library) | `npm run test -w @trace/web` | 25 passed |
 | Shared packages (Vitest) | `npm run test -w @trace/workflow-schema -w @trace/shared-types -w @trace/validation` | 21 passed |
 | Dashboard full-stack E2E (real Chrome + API) | `node apps/web/scripts/dashboard-e2e.mjs` | Passed |
@@ -134,7 +136,7 @@
 | Web build | `npm run build -w @trace/web` | Passed |
 | Alembic migration | `alembic upgrade head` / `downgrade base` on SQLite | Passed |
 
-Total: **273 automated tests** (51 Python, 222 TypeScript), all passing. The
+Total: **276 automated tests** (51 Python, 225 TypeScript), all passing. The
 extension suite includes 18 real-browser tests that drive installed Chrome with
 Playwright-core and assert on actual DOM interactions (7 recording, 10 replay,
 1 popup layout).

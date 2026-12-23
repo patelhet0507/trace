@@ -30,6 +30,7 @@ export interface ReplayFailureReport {
   strategy?: string;
   candidates?: ReplayCandidate[];
   attempts: number;
+  pageUrl?: string;
 }
 
 export interface ReplayStepRecord {
@@ -44,6 +45,7 @@ export interface ReplayStepRecord {
   strategy?: string;
   viewport?: { width: number; height: number };
   candidates?: ReplayCandidate[];
+  pageUrl?: string;
   startedAt: number;
   finishedAt: number;
 }

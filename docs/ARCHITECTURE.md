@@ -145,10 +145,12 @@ alembic/      initial migration
   and sanitized candidate reports.
 - **Navigation waits**: document navigation steps update the tab and wait for
   the exact URL to finish loading; if the URL is already current the step acts
-  as a wait. Clicks/submits that trigger a navigation are detected after a
-  settle window and awaited before the next step. Content scripts are
-  reinjected after navigation. SPA routes are executed in-page and verified
-  against the tab URL.
+  as a wait. A same-origin redirect is accepted after the wait (the next step's
+  origin guard still applies), while cross-origin results fail with the actual
+  URL. Clicks/submits/keys that trigger a navigation are detected after a
+  settle window and awaited before the next step. SPA-route steps are replayed
+  as a real document load of the route URL for cross-device reliability.
+  Content scripts are reinjected after navigation.
 - **Cross-device safety**: a replay can only start when the tab origin equals
   the workflow's recorded website origin, and every step is checked against its
   own recorded action origin before anything is clicked (a navigation step may

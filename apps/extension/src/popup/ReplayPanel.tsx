@@ -219,6 +219,9 @@ export function ReplayPanel({ workflows, showHeader = true }: ReplayPanelProps) 
                   : ""}
                 {replay.lastError.strategy ? ` · ${replay.lastError.strategy}` : ""}
               </span>
+              {replay.lastError.pageUrl ? (
+                <span>Page: {replay.lastError.pageUrl}</span>
+              ) : null}
               {replay.lastError.candidates && replay.lastError.candidates.length > 0 ? (
                 <ul className="candidate-list">
                   {replay.lastError.candidates.map((candidate, index) => (
@@ -421,6 +424,9 @@ export function ReplayPanel({ workflows, showHeader = true }: ReplayPanelProps) 
                         : ""}
                       {report.lastError.strategy
                         ? ` · ${report.lastError.strategy}`
+                        : ""}
+                      {report.lastError.pageUrl
+                        ? ` · on ${report.lastError.pageUrl}`
                         : ""}
                     </p>
                   ) : null}

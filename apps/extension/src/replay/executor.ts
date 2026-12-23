@@ -32,6 +32,8 @@ export interface ReplayStepResult {
   candidates?: CandidateReport[];
   /** The recipient's actual viewport when the step ran. */
   viewport?: { width: number; height: number };
+  /** The tab URL observed when the step failed. */
+  pageUrl?: string;
 }
 
 export interface ExecuteOptions {

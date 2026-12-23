@@ -619,6 +619,10 @@ export class ReplayService {
       if (!retryable || attempts >= maxAttempts) break;
       await this.deps.delay(Math.round(400 / Math.max(state.speed, 0.5)));
     }
+    if (outcome.status !== "succeeded") {
+      const tab = await this.getTabSafe(state.tabId);
+      if (tab?.url) outcome = { ...outcome, pageUrl: sanitizeRecordedUrl(tab.url) };
+    }
     return { outcome, attempts, startedAt, finishedAt: this.now() };
   }
 
@@ -661,7 +665,10 @@ export class ReplayService {
       };
     }
 
-    if (action.type === "navigation") {
+    if (action.type === "navigation" || action.type === "spa_route") {
+      // Route steps are replayed as a real document load of the recorded URL:
+      // it works across devices and app frameworks, unlike a synthetic
+      // pushState that may not re-render the app.
       return this.executeNavigation(state, action.toUrl);
     }
 
@@ -689,19 +696,6 @@ export class ReplayService {
       }
     }
 
-    if (action.type === "spa_route" && outcome.status === "succeeded") {
-      const after = await this.getTabSafe(state.tabId);
-      if (
-        !after?.url ||
-        sanitizeRecordedUrl(after.url) !== sanitizeRecordedUrl(action.toUrl)
-      ) {
-        return {
-          status: "failed",
-          errorCode: "route_not_applied",
-          message: "The SPA route did not change to the recorded URL.",
-        };
-      }
-    }
     return outcome;
   }
 
@@ -724,10 +718,32 @@ export class ReplayService {
       await this.deps.injectContentScript(state.tabId);
       return { status: "succeeded", message: "Navigated to the target URL." };
     } catch {
+      const after = await this.getTabSafe(state.tabId);
+      const afterUrl = after?.url ? sanitizeRecordedUrl(after.url) : undefined;
+      const sameOrigin =
+        afterUrl !== undefined && originOf(afterUrl) === originOf(target);
+      if (sameOrigin) {
+        try {
+          await this.deps.injectContentScript(state.tabId);
+          return {
+            status: "succeeded",
+            message: `Landed on ${afterUrl} after a redirect.`,
+            ...(afterUrl ? { pageUrl: afterUrl } : {}),
+          };
+        } catch {
+          return {
+            status: "failed",
+            errorCode: "navigation_failed",
+            message: "The redirected page could not be prepared for replay.",
+            ...(afterUrl ? { pageUrl: afterUrl } : {}),
+          };
+        }
+      }
       return {
         status: "failed",
         errorCode: "navigation_failed",
-        message: "The page did not finish loading.",
+        message: `The page did not reach ${target}.`,
+        ...(afterUrl ? { pageUrl: afterUrl } : {}),
       };
     }
   }
@@ -758,7 +774,24 @@ export class ReplayService {
       await this.deps.injectContentScript(state.tabId);
       return { navigated: true };
     } catch {
-      return { navigated: false, error: "The page did not finish loading." };
+      const current = await this.getTabSafe(state.tabId);
+      const currentUrl = current?.url ? sanitizeRecordedUrl(current.url) : undefined;
+      const changed =
+        currentUrl !== undefined && (before === undefined || currentUrl !== before);
+      if (changed && current?.status !== "loading") {
+        try {
+          await this.deps.injectContentScript(state.tabId);
+          return { navigated: true };
+        } catch {
+          return { navigated: false, error: "The next page could not be prepared." };
+        }
+      }
+      return {
+        navigated: false,
+        error: currentUrl
+          ? `The page did not finish loading (currently ${currentUrl}).`
+          : "The page did not finish loading.",
+      };
     }
   }
 
@@ -847,6 +880,7 @@ export class ReplayService {
         ...(outcome.strategy ? { strategy: outcome.strategy } : {}),
         ...(outcome.viewport ? { viewport: outcome.viewport } : {}),
         ...(outcome.candidates ? { candidates: outcome.candidates } : {}),
+        ...(outcome.pageUrl ? { pageUrl: outcome.pageUrl } : {}),
       };
       fresh.results = [...fresh.results.filter((item) => item.index !== index), record].sort(
         (a, b) => a.index - b.index,
@@ -898,6 +932,7 @@ export class ReplayService {
       ...(outcome.confidence !== undefined ? { confidence: outcome.confidence } : {}),
       ...(outcome.strategy ? { strategy: outcome.strategy } : {}),
       ...(outcome.candidates ? { candidates: outcome.candidates } : {}),
+      ...(outcome.pageUrl ? { pageUrl: outcome.pageUrl } : {}),
       attempts,
     };
   }
