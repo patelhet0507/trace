@@ -27,12 +27,16 @@ body {
 }
 
 #root {
-  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 380px;
+  max-height: 600px;
 }
 
 body {
   width: 420px;
-  height: 560px;
+  min-height: 380px;
+  max-height: 600px;
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
@@ -46,14 +50,17 @@ button {
 
 .app {
   position: relative;
-  height: 100%;
+  flex: 1 1 auto;
+  min-height: 380px;
+  max-height: 600px;
   display: flex;
   flex-direction: column;
   gap: 0;
   padding: 0;
   background:
-    radial-gradient(900px 320px at 85% -10%, rgba(124, 92, 255, 0.18), transparent 60%),
-    radial-gradient(700px 280px at -10% 8%, rgba(78, 168, 255, 0.1), transparent 60%);
+    radial-gradient(560px 220px at 90% -6%, rgba(124, 92, 255, 0.26), transparent 65%),
+    radial-gradient(480px 220px at -10% 8%, rgba(78, 168, 255, 0.16), transparent 60%),
+    linear-gradient(180deg, #080c17 0%, #070a13 100%);
 }
 
 .topbar {
@@ -64,6 +71,12 @@ button {
   gap: 12px;
   padding: 14px 16px 12px;
   border-bottom: 1px solid var(--border);
+  background: linear-gradient(
+    120deg,
+    rgba(124, 92, 255, 0.12),
+    rgba(78, 168, 255, 0.04) 45%,
+    transparent 75%
+  );
 }
 
 .tabbar {
@@ -72,10 +85,16 @@ button {
   gap: 4px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
-  background: rgba(8, 13, 24, 0.55);
+  background: linear-gradient(
+    90deg,
+    rgba(124, 92, 255, 0.06),
+    rgba(78, 168, 255, 0.03) 55%,
+    transparent
+  );
 }
 
 .tab {
+  position: relative;
   flex: 1;
   display: inline-flex;
   align-items: center;
@@ -92,18 +111,24 @@ button {
   transition:
     background 120ms ease,
     color 120ms ease,
-    border-color 120ms ease;
+    border-color 120ms ease,
+    box-shadow 120ms ease;
 }
 
 .tab:hover {
-  color: #c8d1e5;
-  background: rgba(255, 255, 255, 0.03);
+  color: #dbe2f3;
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .tab.active {
   color: #fff;
-  background: rgba(124, 92, 255, 0.14);
-  border-color: rgba(124, 92, 255, 0.28);
+  background: linear-gradient(
+    135deg,
+    rgba(124, 92, 255, 0.28),
+    rgba(78, 168, 255, 0.14)
+  );
+  border-color: rgba(124, 92, 255, 0.42);
+  box-shadow: 0 8px 20px -12px rgba(124, 92, 255, 0.9);
 }
 
 .tab-badge {
@@ -265,7 +290,8 @@ button {
   padding: 18px 14px;
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius);
-  background: rgba(13, 20, 36, 0.45);
+  background:
+    linear-gradient(180deg, rgba(124, 92, 255, 0.05), rgba(13, 20, 36, 0.35));
   text-align: center;
 }
 
@@ -280,10 +306,11 @@ button {
 }
 
 .review-card {
-  border: 1px solid var(--border);
+  border: 1px solid rgba(245, 184, 76, 0.18);
   border-radius: var(--radius);
   padding: 14px;
   background:
+    radial-gradient(220px 100px at 100% 0%, rgba(245, 184, 76, 0.08), transparent 70%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 40%),
     var(--surface);
   box-shadow: 0 12px 32px rgba(2, 6, 18, 0.45);
@@ -644,12 +671,14 @@ button:focus-visible {
 }
 
 .record-card {
-  border: 1px solid var(--border);
+  border: 1px solid rgba(124, 92, 255, 0.24);
   border-radius: var(--radius);
   padding: 13px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 45%),
+    radial-gradient(220px 100px at 100% 0%, rgba(124, 92, 255, 0.16), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 45%),
     var(--surface);
+  box-shadow: 0 14px 34px -24px rgba(124, 92, 255, 0.8);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -807,12 +836,14 @@ button:focus-visible {
 }
 
 .replay-card {
-  border: 1px solid var(--border);
+  border: 1px solid rgba(78, 168, 255, 0.22);
   border-radius: var(--radius);
   padding: 13px;
   background:
+    radial-gradient(220px 100px at 100% 0%, rgba(78, 168, 255, 0.14), transparent 70%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 45%),
     var(--surface);
+  box-shadow: 0 14px 34px -24px rgba(78, 168, 255, 0.75);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -979,7 +1010,10 @@ button:focus-visible {
 
 .library-item.expanded {
   border-color: rgba(124, 92, 255, 0.32);
-  background: var(--surface);
+  background:
+    radial-gradient(200px 90px at 100% 0%, rgba(124, 92, 255, 0.12), transparent 70%),
+    var(--surface);
+  box-shadow: 0 12px 30px -20px rgba(124, 92, 255, 0.8);
 }
 
 .library-toggle {

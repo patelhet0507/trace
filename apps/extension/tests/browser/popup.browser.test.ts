@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
@@ -91,9 +91,9 @@ browserDescribe("popup layout in real Chrome", () => {
       jsx: "automatic",
       loader: { ".css": "css" },
     });
-    await writeFile(
+    await copyFile(
+      fileURLToPath(new URL("../../src/popup/popup.html", import.meta.url)),
       join(tempDir, "popup.html"),
-      `<!doctype html><html><head><meta charset="utf-8" /><link rel="stylesheet" href="popup.css" /></head><body><div id="root"></div><script type="module" src="popup.js"></script></body></html>`,
     );
     server = createServer(async (request, response) => {
       const path = (request.url ?? "/").split("?")[0] ?? "/";
@@ -133,18 +133,22 @@ browserDescribe("popup layout in real Chrome", () => {
 
     const dimensions = await page.evaluate(() => {
       const body = document.body.getBoundingClientRect();
+      const tabContent = document.querySelector(".tab-content");
       return {
         width: Math.round(body.width),
         height: Math.round(body.height),
         overflow: getComputedStyle(document.body).overflow,
+        tabContentOverflow: tabContent
+          ? getComputedStyle(tabContent).overflowY
+          : null,
         scrollWidth: document.body.scrollWidth,
       };
     });
-    expect(dimensions).toMatchObject({
-      width: 420,
-      height: 560,
-      overflow: "hidden",
-    });
+    expect(dimensions.width).toBe(420);
+    expect(dimensions.height).toBeGreaterThanOrEqual(380);
+    expect(dimensions.height).toBeLessThanOrEqual(600);
+    expect(dimensions.overflow).toBe("hidden");
+    expect(dimensions.tabContentOverflow).toBe("auto");
     expect(dimensions.scrollWidth).toBeLessThanOrEqual(420);
 
     await page.getByRole("tab", { name: "Record" }).waitFor();
